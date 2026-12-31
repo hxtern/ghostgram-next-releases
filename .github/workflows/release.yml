@@ -1,0 +1,103 @@
+name: GhostGram release candidate
+run-name: GhostGram 0.2.6 / Release x64 / ${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-windows-x64
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERSION: '0.2.6'
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.repository == 'hxtern/ghostgram-next-releases'
+    runs-on: windows-2022
+    timeout-minutes: 350
+    env:
+      TELEGRAM_TAG: v7.6.0
+      BUILD_TYPE: Release
+      CARGO_INCREMENTAL: '0'
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Require production Telegram credentials
+        shell: pwsh
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          if ($env:TDESKTOP_API_ID -notmatch '^[1-9][0-9]{0,9}$' -or $env:TDESKTOP_API_ID -eq '17349' -or $env:TDESKTOP_API_HASH -notmatch '^[a-fA-F0-9]{32}$') {
+            throw 'Configure TDESKTOP_API_ID and TDESKTOP_API_HASH for your own Telegram application.'
+          }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.10'
+      - name: Fetch and patch pinned Telegram Desktop
+        shell: pwsh
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          if ((Get-Content -Raw build.json | ConvertFrom-Json).base_tag -ne $env:TELEGRAM_TAG) { throw 'Review the upstream version before release.' }
+          ./ci/prepare.ps1
+      - name: Build and test Release
+        shell: pwsh
+        env:
+          GG_RUNNER_KIND: ${{ runner.environment }}
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          Set-Location -LiteralPath $env:GG_SOURCE
+          ./build-ghostgram.ps1 -Configuration Release -Jobs 3
+      - name: Verify the update ZIP, installer, installed files and window
+        shell: pwsh
+        timeout-minutes: 20
+        run: ./release/setup.ps1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: GhostGram-${{ env.RELEASE_VERSION }}-x64
+          path: |
+            GhostGram-${{ env.RELEASE_VERSION }}-Setup.exe
+            GhostGram-Windows-x64.zip
+            SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: GhostGram-${{ env.RELEASE_VERSION }}-x64
+      - name: Verify checksums and create draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          setup="GhostGram-$RELEASE_VERSION-Setup.exe"
+          zip=GhostGram-Windows-x64.zip
+          sha256sum "$setup" "$zip" | diff -u SHA256SUMS.txt -
+          gh release create "v$RELEASE_VERSION" "$setup" "$zip" SHA256SUMS.txt \
+            --draft --target "$GITHUB_SHA" --title "GhostGram $RELEASE_VERSION" \
+            --notes "GhostGram $RELEASE_VERSION для Windows x64 на базе Telegram Desktop 7.6.0.
+
+          • Тема Graphite с настраиваемым акцентом и анимированным градиентом внутри букв GhostGram.
+          • Обновлённый встроенный TG WS Proxy с модулем на Rust.
+          • Установщик для Windows и ZIP для обновления. Контрольные суммы приведены в SHA256SUMS.txt.
+
+          Для установки запустите $setup. Перед обновлением закройте GhostGram."
