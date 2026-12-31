@@ -52588,6 +52588,20 @@ index 0c66f05..1153a34 100644
  	crl::time _duration = 0;
  
  	mutable Ui::Animations::Simple _animation;
+diff --git a/Telegram/build/prepare/prepare.py b/Telegram/build/prepare/prepare.py
+index 12e22cd..325fcb1 100644
+--- a/Telegram/build/prepare/prepare.py
++++ b/Telegram/build/prepare/prepare.py
+@@ -576,7 +576,8 @@ win:
+ stage('jom', """
+ win:
+     powershell -Command "iwr -OutFile ./jom.zip https://master.qt.io/official_releases/jom/jom_1_1_3.zip"
+-    powershell -Command "Expand-Archive ./jom.zip"
++    python -m zipfile -e jom.zip jom
++    if not exist jom\\jom.exe exit /b 1
+     del jom.zip
+ """, 'ThirdParty')
+ 
 diff --git a/Telegram/cmake/td_ui.cmake b/Telegram/cmake/td_ui.cmake
 index 5fed159..d188c4b 100644
 --- a/Telegram/cmake/td_ui.cmake
@@ -64792,7 +64806,7 @@ index 0000000..ad7e214
 +    return raw_websocket._xor_mask is not _original_mask
 diff --git a/scripts/ghost_release.py b/scripts/ghost_release.py
 new file mode 100644
-index 0000000..afef105
+index 0000000..cd565ce
 --- /dev/null
 +++ b/scripts/ghost_release.py
 @@ -0,0 +1,187 @@
@@ -64934,7 +64948,7 @@ index 0000000..afef105
 +def check_release(config, emit, *, release_provider=None, downloader=download_asset):
 +    cache = Path(config["cache"]).resolve()
 +    installed = Path(config["target"]) / "distribution.json"
-+    current = json_file(installed).get("release_version", "0.0.0") if installed.is_file() else "0.0.0"
++    current = json_file(installed).get("release_version", "0.2.5") if installed.is_file() else "0.2.5"
 +    with exclusive_lock(cache):
 +        beta = config.get("include_beta") is True
 +        pending = cache / "pending.json"

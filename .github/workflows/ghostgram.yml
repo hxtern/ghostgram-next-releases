@@ -85,6 +85,7 @@ jobs:
           $env:GHOSTGRAM_TEST_HELPER = "$env:GG_SOURCE\dist\GhostGram\ghost\ghostgram-helper.exe"
           ./.ghostenv/Scripts/python.exe -B -m unittest discover -s tests/ghostgram -p 'test_helper.py'
           if ($LASTEXITCODE) { throw 'Packaged proxy failed its local tests.' }
+          & "$env:GITHUB_WORKSPACE/ci/smoke.ps1" -Folder "$env:GG_SOURCE\dist\GhostGram"
           python -B "$env:GITHUB_WORKSPACE/ci/package.py"
           if ($LASTEXITCODE) { throw 'Distribution validation failed.' }
       - name: Save test archive to Actions only
