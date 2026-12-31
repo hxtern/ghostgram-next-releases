@@ -262,13 +262,19 @@ index 0000000..875b808
 +клиента производятся скриптом `scripts/make_branding.py`. Использован встроенный
 +image_gen; промпт сохранён в `ghostgram/assets/generation-prompt.txt`.
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 883c510..a965648 100644
+index 883c510..24d331a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -25,6 +25,78 @@ add_subdirectory(codegen)
+@@ -25,6 +25,84 @@ add_subdirectory(codegen)
  get_filename_component(src_loc SourceFiles REALPATH)
  get_filename_component(res_loc Resources REALPATH)
  
++if (GHOSTGRAM_CHECK_LTO)
++    if (DESKTOP_APP_ENABLE_LTO)
++        message(FATAL_ERROR "GhostGram requires DESKTOP_APP_ENABLE_LTO=OFF")
++    endif()
++    message(STATUS "GhostGram LTO disabled")
++endif()
 +include(SourceFiles/ghostgram/rust.cmake)
 +target_link_libraries(Telegram PRIVATE ghostgram_core)
 +
@@ -344,7 +350,7 @@ index 883c510..a965648 100644
  include(cmake/telegram_options.cmake)
  if (APPLE
      OR WIN32
-@@ -44,6 +116,27 @@ include(cmake/td_iv.cmake)
+@@ -44,6 +122,27 @@ include(cmake/td_iv.cmake)
  include(cmake/td_lang.cmake)
  include(cmake/td_mtproto.cmake)
  include(cmake/td_scheme.cmake)
@@ -372,7 +378,7 @@ index 883c510..a965648 100644
  include(cmake/td_tde2e.cmake)
  include(cmake/td_ui.cmake)
  nice_include(cmake/td_mac_touchbar.cmake)
-@@ -3361,6 +3454,10 @@ else()
+@@ -3361,6 +3460,10 @@ else()
      set(bundle_identifier_plist ${bundle_identifier})
  endif()
  
@@ -52625,10 +52631,10 @@ index 5fed159..d188c4b 100644
      settings/sections/settings_premium.style
 diff --git a/build-ghostgram.ps1 b/build-ghostgram.ps1
 new file mode 100644
-index 0000000..6072668
+index 0000000..abbd511
 --- /dev/null
 +++ b/build-ghostgram.ps1
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,95 @@
 +param(
 +    [string]$ConfigFile = (Join-Path $PSScriptRoot 'build.local.ps1'),
 +    [switch]$PrepareLibraries,
@@ -52701,11 +52707,9 @@ index 0000000..6072668
 +if /i "$UntilLibraries"=="True" exit /b 0
 +:configure_app
 +cd Telegram
-+call configure.bat x64 $apiFlags -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_ENABLE_LTO=OFF
++call configure.bat x64 $apiFlags -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_ENABLE_LTO:BOOL=OFF -D GHOSTGRAM_CHECK_LTO:BOOL=ON -D CMAKE_CONFIGURATION_TYPES=$Configuration -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
 +if errorlevel 1 exit /b 1
 +cd ..
-+findstr /x "DESKTOP_APP_ENABLE_LTO:BOOL=OFF" out\CMakeCache.txt >nul
-+if errorlevel 1 exit /b 1
 +cmake --build out --config $Configuration --target Telegram ghostgram_history_test ghostgram_ram_test ghostgram_retention_test --parallel 1 -- /p:CL_MPCount=$Jobs
 +exit /b %errorlevel%
 +"@ | Set-Content -LiteralPath $batch -Encoding ASCII
