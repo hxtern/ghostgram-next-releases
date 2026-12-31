@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "base_tag": "v7.6.0",
+  "base_commit": "9c7a5c6e2981217889822d18931b10a25316fadd",
+  "proxy_commit": "6690b788432fd0f59b0f38e228494bcd6bede1ca",
+  "patch_sha256": "c661e9cfc6d4c4398a4979410122cf47e1c6049e0fa2e103c9786669edaf8915"
+}

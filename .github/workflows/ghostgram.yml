@@ -1,0 +1,99 @@
+name: GhostGram Windows
+run-name: GhostGram x64 / ${{ github.event_name }} / ${{ github.run_number }}
+
+on:
+  push:
+    branches: [main]
+    paths: ['ghostgram.patch', 'build.json', 'ci/**', '.github/workflows/ghostgram.yml']
+  workflow_dispatch:
+    inputs:
+      upstream:
+        type: choice
+        description: Telegram Desktop source
+        options: [pinned, latest]
+        default: pinned
+      configuration:
+        type: choice
+        description: Windows build configuration
+        options: [Debug, Release]
+        default: Debug
+  schedule:
+    - cron: '21 5 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ghostgram-windows-x64
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ inputs.upstream }}
+        run: python3 -B ci/plan.py
+
+  windows:
+    if: needs.plan.outputs.build == 'yes'
+    needs: plan
+    name: Windows x64 ${{ needs.plan.outputs.tag }}
+    runs-on: windows-2022
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      TELEGRAM_TAG: ${{ needs.plan.outputs.tag }}
+      BUILD_TYPE: ${{ inputs.configuration || 'Debug' }}
+      CARGO_INCREMENTAL: '0'
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.10'
+      - name: Fetch and patch Telegram Desktop
+        shell: pwsh
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: ./ci/prepare.ps1
+      - name: Build and test GhostGram
+        shell: pwsh
+        env:
+          GG_RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          Set-Location -LiteralPath $env:GG_SOURCE
+          ./build-ghostgram.ps1 -Configuration $env:BUILD_TYPE -Jobs 3
+      - name: Verify the test package
+        shell: pwsh
+        run: |
+          Set-Location -LiteralPath $env:GG_SOURCE
+          $env:GHOSTGRAM_TEST_HELPER = "$env:GG_SOURCE\dist\GhostGram\ghost\ghostgram-helper.exe"
+          ./.ghostenv/Scripts/python.exe -B -m unittest discover -s tests/ghostgram -p 'test_helper.py'
+          if ($LASTEXITCODE) { throw 'Packaged proxy failed its local tests.' }
+          python -B "$env:GITHUB_WORKSPACE/ci/package.py"
+          if ($LASTEXITCODE) { throw 'Distribution validation failed.' }
+      - name: Save test archive to Actions only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: GhostGram-${{ env.TELEGRAM_TAG }}-${{ env.BUILD_TYPE }}-x64
+          path: |
+            GhostGram-Windows-x64.zip
+            SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

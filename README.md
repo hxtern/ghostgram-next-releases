@@ -1,2 +1,28 @@
-# ghostgram-next-releases
-Windows installers and update archives for GhostGram Next, an unofficial Telegram Desktop client.
+# GhostGram
+
+Неофициальный форк Telegram Desktop для Windows x64. Интерфейс Graphite,
+цвет акцента и анимация внутри букв GhostGram настраиваются в приложении.
+
+## Сборки
+
+[GitHub Actions](../../actions/workflows/ghostgram.yml) собирает изменения
+на виртуальной машине GitHub. Первый запуск использует закреплённый тег
+Telegram Desktop и конфигурацию Debug с тестовым режимом API Telegram.
+Для ручной проверки есть выбор Debug или Release и закреплённого либо
+нового стабильного тега. Ежедневная проверка отслеживает новые стабильные
+версии Telegram. При конфликте патча задание завершится с ошибкой.
+
+В успешном запуске откройте Artifacts. Архив содержит тестовую сборку и
+SHA256SUMS.txt и хранится семь дней. Содержимое публичного репозитория и
+артефакты доступны другим пользователям GitHub. Процессу предоставлено
+только чтение содержимого репозитория. Он не создаёт релизы, теги и коммиты.
+
+## Исходники
+
+Файл ghostgram.patch содержит изменения относительно коммита Telegram Desktop
+из build.json, включая исходники Rust, инструкции и зафиксированную версию
+подмодуля TG WS Proxy. Скрипт ci/prepare.ps1 проверяет SHA-256 патча и
+применяет его в одноразовой рабочей копии GitHub. Исходники Telegram
+доступны в [telegramdesktop/tdesktop](https://github.com/telegramdesktop/tdesktop).
+Условия лицензирования приведены в LICENSE и LEGAL исходной версии Telegram
+и в лицензии [TG WS Proxy](https://github.com/Flowseal/tg-ws-proxy).
