@@ -52589,7 +52589,7 @@ index 0c66f05..1153a34 100644
  
  	mutable Ui::Animations::Simple _animation;
 diff --git a/Telegram/build/prepare/prepare.py b/Telegram/build/prepare/prepare.py
-index 12e22cd..325fcb1 100644
+index 12e22cd..3d18427 100644
 --- a/Telegram/build/prepare/prepare.py
 +++ b/Telegram/build/prepare/prepare.py
 @@ -576,7 +576,8 @@ win:
@@ -52602,6 +52602,15 @@ index 12e22cd..325fcb1 100644
      del jom.zip
  """, 'ThirdParty')
  
+@@ -772,7 +773,7 @@ stage('opus', """
+     cd opus
+     curl -fL -o opus.tar.gz https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+ win:
+-    powershell -Command "if ((Get-FileHash opus.tar.gz -Algorithm SHA256).Hash -ne '6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1') { exit 1 }"
++    python -c "import hashlib,sys; sys.exit(not hashlib.sha256(open('opus.tar.gz','rb').read()).hexdigest() == '6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1')"
+ mac:
+     echo "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1  opus.tar.gz" | shasum -a 256 -c -
+ common:
 diff --git a/Telegram/cmake/td_ui.cmake b/Telegram/cmake/td_ui.cmake
 index 5fed159..d188c4b 100644
 --- a/Telegram/cmake/td_ui.cmake
@@ -52616,13 +52625,15 @@ index 5fed159..d188c4b 100644
      settings/sections/settings_premium.style
 diff --git a/build-ghostgram.ps1 b/build-ghostgram.ps1
 new file mode 100644
-index 0000000..d65529f
+index 0000000..6072668
 --- /dev/null
 +++ b/build-ghostgram.ps1
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,97 @@
 +param(
 +    [string]$ConfigFile = (Join-Path $PSScriptRoot 'build.local.ps1'),
 +    [switch]$PrepareLibraries,
++    [switch]$UntilLibraries,
++    [switch]$AfterLibraries,
 +    [switch]$HelperOnly,
 +    [switch]$LocalBuild,
 +    [ValidateRange(1,64)][int]$Jobs = 1,
@@ -52644,6 +52655,7 @@ index 0000000..d65529f
 +    $apiFlags = '-D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%'
 +}
 +$venvPython = Join-Path $root '.ghostenv\Scripts\python.exe'
++if (!$AfterLibraries) {
 +if (-not (Test-Path -LiteralPath $venvPython)) {
 +    & python -m venv (Join-Path $root '.ghostenv')
 +    if ($LASTEXITCODE) { throw 'Python environment setup failed.' }
@@ -52653,6 +52665,7 @@ index 0000000..d65529f
 +& $venvPython (Join-Path $root 'scripts\build_helper.py')
 +if ($LASTEXITCODE) { throw 'Helper build failed.' }
 +if ($HelperOnly) { exit 0 }
++}
 +if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
 +    throw 'Install Rust with Cargo and the x86_64-pc-windows-msvc target.'
 +}
@@ -52678,12 +52691,15 @@ index 0000000..d65529f
 +exit /b 1
 +)
 +cd /d "$root"
++if /i "$AfterLibraries"=="True" goto configure_app
 +cargo test --locked --offline --target x86_64-pc-windows-msvc --manifest-path Telegram\SourceFiles\ghostgram\rust\Cargo.toml --target-dir out\rust-tests
 +if errorlevel 1 exit /b 1
 +git submodule update --init --recursive --depth 1 --jobs 4
 +if errorlevel 1 exit /b 1
 +call Telegram\build\prepare\win.bat $prepareOptions
 +if errorlevel 1 exit /b 1
++if /i "$UntilLibraries"=="True" exit /b 0
++:configure_app
 +cd Telegram
 +call configure.bat x64 $apiFlags -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON -D DESKTOP_APP_ENABLE_LTO=OFF
 +if errorlevel 1 exit /b 1
@@ -52698,6 +52714,7 @@ index 0000000..d65529f
 +$nativeCommand = 'call "' + $batch + '" 2>&1'
 +& $env:COMSPEC /d /s /c $nativeCommand | ForEach-Object { "$($_)" -replace $apiPattern, '<API_HASH>' }
 +if ($LASTEXITCODE) { throw 'Native GhostGram build failed.' }
++if ($UntilLibraries) { return }
 +& (Join-Path $root "out\Telegram\$Configuration\ghostgram_history_test.exe")
 +if ($LASTEXITCODE) { throw 'Rust history verification failed.' }
 +& (Join-Path $root "out\Telegram\$Configuration\ghostgram_ram_test.exe")

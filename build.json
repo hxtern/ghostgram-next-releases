@@ -3,5 +3,5 @@
   "base_tag": "v7.6.0",
   "base_commit": "9c7a5c6e2981217889822d18931b10a25316fadd",
   "proxy_commit": "6690b788432fd0f59b0f38e228494bcd6bede1ca",
-  "patch_sha256": "ec52d2a1ee812f9c534618bc88f2da5063ea1c5dcb4b77c4970e60a9f4e5d4f2"
+  "patch_sha256": "6d25960720545e3b13d42c8a0945c94b24cb176a07a62a6f870c5d09fe250610"
 }

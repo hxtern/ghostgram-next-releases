@@ -48,6 +48,39 @@ jobs:
         run: |
           if ((Get-Content -Raw build.json | ConvertFrom-Json).base_tag -ne $env:TELEGRAM_TAG) { throw 'Review the upstream version before release.' }
           ./ci/prepare.ps1
+      - name: Restore dependency cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: deps
+        with:
+          path: |
+            ${{ env.GG_BASE }}\ThirdParty
+            ${{ env.GG_BASE }}\Libraries\win64
+          key: deps-v1-${{ env.BUILD_TYPE }}-${{ env.TELEGRAM_TAG }}-${{ env.GG_PREPARE }}
+          restore-keys: |
+            deps-v1-${{ env.BUILD_TYPE }}-${{ env.TELEGRAM_TAG }}-
+      - name: Compile dependencies and run Rust tests
+        id: libraries
+        shell: pwsh
+        env:
+          GG_RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          Set-Location -LiteralPath $env:GG_SOURCE
+          ./build-ghostgram.ps1 -Configuration $env:BUILD_TYPE -Jobs 3 -UntilLibraries
+      - name: Trim dependency cache using upstream rules
+        if: steps.deps.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cd "$(cygpath -u "$GG_SOURCE")"
+          bash Telegram/build/libraries_prune.sh ../Libraries/win64 tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+      - name: Save dependencies for retries
+        if: "!cancelled() && steps.deps.outputs.cache-hit != 'true' && (steps.libraries.outcome == 'failure' || success()) && steps.libraries.outcome != 'skipped'"
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: |
+            ${{ env.GG_BASE }}\ThirdParty
+            ${{ env.GG_BASE }}\Libraries\win64
+          key: deps-v1-${{ env.BUILD_TYPE }}-${{ env.TELEGRAM_TAG }}-${{ env.GG_PREPARE }}${{ steps.libraries.outcome == 'failure' && format('-partial-{0}-{1}', github.run_id, github.run_attempt) || '' }}
       - name: Build and test Release
         shell: pwsh
         env:
@@ -56,7 +89,7 @@ jobs:
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
           Set-Location -LiteralPath $env:GG_SOURCE
-          ./build-ghostgram.ps1 -Configuration Release -Jobs 3
+          ./build-ghostgram.ps1 -Configuration Release -Jobs 3 -AfterLibraries
       - name: Verify the update ZIP, installer, installed files and window
         shell: pwsh
         timeout-minutes: 20

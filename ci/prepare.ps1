@@ -13,7 +13,7 @@ function Invoke-GhostGit {
     if ($LASTEXITCODE) { throw 'Git failed. No unpatched build will be created.' }
 }
 $drive = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -in 'C','D' } | Sort-Object Free -Descending | Select-Object -First 1
-$work = Join-Path $drive.Root "gg-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+$work = Join-Path $drive.Root "gg-work"
 $source = Join-Path $work 'tdesktop'
 Write-Host "Using $work with $([int]($drive.Free / 1GB)) GiB available"
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -35,3 +35,6 @@ if ((git rev-parse ':vendor/tg-ws-proxy') -ne $cfg.proxy_commit) { throw 'Unexpe
 python -B -c "from pathlib import Path; import sys; sys.path.insert(0,'scripts'); from ghost_updater import apply_branding; apply_branding(Path.cwd())"
 if ($LASTEXITCODE) { throw 'Failed to apply GhostGram branding.' }
 "GG_SOURCE=$source" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+$prepare = (Get-FileHash -LiteralPath 'Telegram/build/prepare/prepare.py').Hash
+"GG_BASE=$work" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+"GG_PREPARE=$prepare" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
